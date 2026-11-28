@@ -294,3 +294,41 @@ def monto_maximo(flujo_op_anual, servicio_deuda_anual, tasa_mensual_pct, plazo_m
     i = tasa_mensual_pct / 100.0
     monto = cuota * (1 - (1 + i) ** -plazo_meses) / i
     return float(cuota), float(monto)
+
+
+# ---------------------------------------------------------------------------
+# Explicación: cuánto pesó cada grupo de indicadores en la predicción
+# ---------------------------------------------------------------------------
+# Valores de una empresa «típica sana» (mediana de las empresas que NO llegaron a caja crítica)
+REFERENCIA = {"meses_caja": 120.0, "flujo_op_negativo": 0, "variacion_caja_pct": 0.051,
+              "flujo_op_sobre_caja_final": 0.4314, "financiacion_sobre_operacion": 0.0,
+              "calidad_ganancia": 0.6722, "tiene_servicio_deuda": 0, "meses_caja_m1": 120.0,
+              "meses_caja_m2": 120.0, "vol_flujo_op": 0.9513, "anios_flujo_neg_3": 1,
+              "tendencia_flujo_op": 0.0631, "cambio_meses_caja": 0.0, "reporta_inversion": 1,
+              "reporta_financiacion": 1, "tiene_cobertura_servicio_deuda": 0}
+
+GRUPOS = {
+    "Colchón de caja": ["meses_caja", "meses_caja_m1", "meses_caja_m2", "cambio_meses_caja"],
+    "Flujo de operación": ["flujo_op_negativo", "anios_flujo_neg_3", "tendencia_flujo_op",
+                           "vol_flujo_op", "flujo_op_sobre_caja_final", "calidad_ganancia"],
+    "Cambio de la caja": ["variacion_caja_pct"],
+    "Deuda y financiación": ["tiene_servicio_deuda", "tiene_cobertura_servicio_deuda",
+                             "financiacion_sobre_operacion", "reporta_financiacion", "reporta_inversion"],
+}
+
+
+def peso_por_grupo(valores, predecir):
+    """Para cada grupo: cuánto cambia la probabilidad si ese grupo fuera el de una empresa típica sana.
+    Positivo = ese grupo sube el riesgo de esta empresa. Es una explicación, no una causa."""
+    p = predecir(valores)
+    pesos = {}
+    for nombre, cols in GRUPOS.items():
+        alt = dict(valores)
+        for c in cols:
+            alt[c] = REFERENCIA[c]
+        pesos[nombre] = p - predecir(alt)
+    return pesos
+
+
+def monto_por_plazo(flujo_op_anual, servicio_deuda_anual, tasa_mensual_pct, plazos=(6, 12, 18, 24, 36), dscr=1.25):
+    return {n: monto_maximo(flujo_op_anual, servicio_deuda_anual, tasa_mensual_pct, n, dscr)[1] for n in plazos}
